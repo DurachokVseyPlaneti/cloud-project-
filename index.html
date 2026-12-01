@@ -3,9 +3,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <img src="https://mlzsedfprpynolckfzpl.supabase.co/storage/v1/object/public/images/logo.jpg"
-     alt="Логотип" width="80">
-
   <title>Мои задачи</title>
 
   <style>
@@ -63,14 +60,40 @@
 
     .task-item {
       display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 0;
+      border-bottom: 1px solid #eee;
+    }
+
+    .task-header {
+      display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
+    }
+
+    .ai-description {
+      margin: 4px 0 0 0;
+      font-size: 14px;
+      color: #444;
+      background: #f5f5f5;
+      padding: 8px;
+      border-radius: 6px;
+    }
+
+    .logo {
+      display: block;
+      margin-bottom: 12px;
     }
   </style>
 </head>
 
 <body>
+
+  <img class="logo"
+       src="https://mlzsedfprpynolckfzpl.supabase.co/storage/v1/object/public/images/logo.jpg"
+       alt="Логотип" width="80">
 
   <h1>Мои задачи</h1>
 
@@ -167,18 +190,16 @@
 
   <script>
 
-    // ==========================================
-    // 1. НАСТРОЙКИ SUPABASE
-    // ==========================================
 
     const SUPABASE_URL =
       "https://mlzsedfprpynolckfzpl.supabase.co";
 
     const SUPABASE_KEY =
-      "sb_publishable_CbXdE_7zh6Dt1nLrNZLoMg_YuiUPKcq;
+      "sb_publishable_CbXdE_7zh6Dt1nLrNZLoMg_YuiUPKcq";
 
+    // Твой новый адрес бэкенда на Render
     const BACKEND_URL =
-      "https://backend-elizavetapetruhan1.msk1.amvera.tech";
+      "https://cloud-backend-218q.onrender.com";
 
     const warning = document.getElementById("warning");
     const message = document.getElementById("message");
@@ -195,11 +216,6 @@
       SUPABASE_URL,
       SUPABASE_KEY
     );
-
-
-    // ==========================================
-    // 2. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
-    // ==========================================
 
     function showMessage(text) {
       message.textContent = text;
@@ -230,11 +246,6 @@
 
       return true;
     }
-
-
-    // ==========================================
-    // 3. РЕГИСТРАЦИЯ
-    // ==========================================
 
     async function signUp() {
       hideMessage();
@@ -270,10 +281,6 @@
     }
 
 
-    // ==========================================
-    // 4. ВХОД
-    // ==========================================
-
     async function signIn() {
       hideMessage();
 
@@ -302,10 +309,6 @@
     }
 
 
-    // ==========================================
-    // 5. ВЫХОД
-    // ==========================================
-
     async function signOut() {
       hideMessage();
 
@@ -318,11 +321,6 @@
 
       showMessage("Вы вышли из аккаунта");
     }
-
-
-    // ==========================================
-    // 6. ОТОБРАЖЕНИЕ ПРИЛОЖЕНИЯ
-    // ==========================================
 
     function showApp(user) {
       document.getElementById("auth").style.display = "none";
@@ -340,10 +338,6 @@
     }
 
 
-    // ==========================================
-    // 7. ВОССТАНОВЛЕНИЕ СЕССИИ
-    // ==========================================
-
     db.auth.onAuthStateChange((event, session) => {
 
       if (session && session.user) {
@@ -352,8 +346,6 @@
         document.getElementById("who").textContent =
           session.user.email;
 
-        // Не выполняем запросы Supabase непосредственно
-        // внутри callback авторизации.
         setTimeout(() => loadTasks(), 0);
 
       } else {
@@ -379,10 +371,6 @@
     }
 
 
-    // ==========================================
-    // 8. ЗАГРУЗКА ЗАДАЧ
-    // ==========================================
-
     async function loadTasks() {
       const { data, error } = await db
         .from("tasks")
@@ -395,7 +383,6 @@
       }
 
       const list = document.getElementById("list");
-
       list.innerHTML = "";
 
       for (const task of data) {
@@ -403,25 +390,80 @@
         const li = document.createElement("li");
         li.className = "task-item";
 
+        // Верхняя строка: название + кнопка удалить
+        const header = document.createElement("div");
+        header.className = "task-header";
+
         const title = document.createElement("span");
         title.textContent = task.title;
 
         const button = document.createElement("button");
         button.textContent = "Удалить";
-
         button.onclick = () => deleteTask(task.id);
 
-        li.appendChild(title);
-        li.appendChild(button);
+        header.appendChild(title);
+        header.appendChild(button);
+        li.appendChild(header);
+
+        // Кнопка «Придумать описание»
+        const ai = document.createElement("button");
+        ai.textContent = "Придумать описание";
+        ai.onclick = async () => {
+          ai.disabled = true;
+          try {
+            await describeTask(task.title, li);
+          } finally {
+            ai.disabled = false;
+          }
+        };
+
+        li.appendChild(ai);
 
         list.appendChild(li);
       }
     }
 
 
-    // ==========================================
-    // 9. ДОБАВЛЕНИЕ ЗАДАЧ
-    // ==========================================
+    async function describeTask(title, li) {
+      let out = li.querySelector(".ai-description");
+
+      if (!out) {
+        out = document.createElement("p");
+        out.className = "ai-description";
+        li.appendChild(out);
+      }
+
+      out.textContent = "Создаю описание...";
+
+      try {
+        const resp = await fetch(
+          BACKEND_URL + "/describe",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              product: title
+            })
+          }
+        );
+
+        const data = await resp.json();
+
+        if (!resp.ok) {
+          out.textContent = data.error || "Ошибка сервера";
+          return;
+        }
+
+        out.textContent = data.description;
+
+      } catch (e) {
+        out.textContent = "Сервер не ответил";
+      }
+    }
+
+
 
     async function addTask() {
       const title = document
@@ -454,19 +496,12 @@
       }
 
       document.getElementById("task").value = "";
-
       hideMessage();
-
       await loadTasks();
     }
 
 
-    // ==========================================
-    // 10. УДАЛЕНИЕ ЗАДАЧ
-    // ==========================================
-
     async function deleteTask(id) {
-
       const { error } = await db
         .from("tasks")
         .delete()
@@ -481,45 +516,28 @@
     }
 
 
-    // ==========================================
-    // 11. СТАТИСТИКА
-    // ==========================================
-
     async function loadStats() {
       const stats = document.getElementById("stats");
-
       stats.textContent = "Загрузка...";
 
       try {
-        const response = await fetch(
-          BACKEND_URL + "/stats"
-        );
-
+        const response = await fetch(BACKEND_URL + "/stats");
         const data = await response.json();
 
         if (!response.ok) {
           throw new Error(data.error || "Ошибка сервера");
         }
 
-        stats.textContent =
-          "Всего задач в базе: " + data.total_tasks;
+        stats.textContent = "Всего задач в базе: " + data.total_tasks;
 
       } catch (error) {
-        stats.textContent =
-          "Ошибка получения статистики: " + error.message;
+        stats.textContent = "Ошибка получения статистики: " + error.message;
       }
     }
 
 
-    // ==========================================
-    // 12. ОТПРАВКА ДАННЫХ НА BACKEND
-    // ==========================================
-
     async function sendEcho() {
-
-      const text = document
-        .getElementById("echoText")
-        .value;
+      const text = document.getElementById("echoText").value;
 
       try {
         const response = await fetch(
@@ -548,10 +566,6 @@
       }
     }
 
-
-    // ==========================================
-    // 13. ЗАПУСК
-    // ==========================================
 
     checkSession();
 
